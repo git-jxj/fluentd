@@ -116,7 +116,7 @@ def connect(port, timeout=3):
 def listening(port):
     try:
         connect(port, timeout=0.3).close()
-    except ConnectionRefusedError:
+    except (ConnectionRefusedError, TimeoutError):
         return False
     return True
 
