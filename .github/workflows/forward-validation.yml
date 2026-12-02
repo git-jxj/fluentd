@@ -1,0 +1,87 @@
+name: Fluentd 5684 forwarding validation
+
+on:
+  push:
+    branches: [validate-fluentd-5684-forward-20261202]
+
+permissions:
+  contents: read
+
+env:
+  BASE_SHA: 6a48ae692184174f56388107308f8de594300ff6
+  HEAD_SHA: bb0794cf84107839f130837eba0879a4178df674
+  RUBYOPT: --disable-frozen_string_literal
+
+jobs:
+  forward:
+    if: ${{ github.repository == 'git-jxj/fluentd' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out baseline
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.BASE_SHA }}
+          path: baseline
+          persist-credentials: false
+      - name: Check out PR head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          path: candidate
+          persist-credentials: false
+      - uses: ruby/setup-ruby@7f797815d8adceb1c412e7abefdd1ab4abc47a5f # v1.335.0
+        with:
+          ruby-version: '3.4'
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Install identical dependencies for both revisions
+        id: install
+        shell: bash
+        run: |
+          cmp baseline/Gemfile candidate/Gemfile
+          cmp baseline/fluentd.gemspec candidate/fluentd.gemspec
+          (cd baseline && bundle install --retry 3)
+          mkdir -p evidence
+          cp baseline/Gemfile.lock evidence/Gemfile.lock
+          cp baseline/Gemfile.lock candidate/Gemfile.lock
+          (cd candidate && BUNDLE_FROZEN=true bundle check)
+      - name: Run the baseline
+        shell: bash
+        timeout-minutes: 16
+        env:
+          BUNDLE_FROZEN: 'true'
+        run: python forward_validation.py --source baseline --sha "$BASE_SHA" --output evidence/baseline
+      - name: Run the PR head
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        timeout-minutes: 16
+        env:
+          BUNDLE_FROZEN: 'true'
+        run: python forward_validation.py --source candidate --sha "$HEAD_SHA" --output evidence/candidate
+      - name: Compare delivery, resources, and throughput
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: python forward_validation.py --compare evidence/baseline evidence/candidate
+      - name: Upload validation evidence
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: forwarding-${{ matrix.os }}
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            evidence/Gemfile.lock
+            evidence/*/result.json
+            evidence/*/samples.csv
+            evidence/*/*.conf
+            evidence/*/*.internal.log
+            evidence/*/*.stderr
