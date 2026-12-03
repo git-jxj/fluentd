@@ -62,9 +62,9 @@ jobs:
             echo "$source $sha"
             (cd "$source" && BUNDLE_FROZEN=true ruby -rbundler/setup -I lib ../windows_acl_validation.rb "$expected" lib)
           }
-          run_acl baseline "$BASE_SHA" denied | tee evidence/baseline-acl.log || status=1
-          run_acl previous "$PREVIOUS_SHA" started | tee evidence/previous-acl.log || status=1
-          run_acl candidate "$HEAD_SHA" denied | tee evidence/candidate-acl.log || status=1
+          run_acl baseline "$BASE_SHA" denied 2>&1 | tee evidence/baseline-acl.log || status=1
+          run_acl previous "$PREVIOUS_SHA" started 2>&1 | tee evidence/previous-acl.log || status=1
+          run_acl candidate "$HEAD_SHA" denied 2>&1 | tee evidence/candidate-acl.log || status=1
           exit "$status"
       - name: Upload ACL evidence
         if: ${{ !cancelled() }}
@@ -74,7 +74,7 @@ jobs:
           retention-days: 14
           path: evidence/
   forward:
-    if: ${{ github.repository == 'git-jxj/fluentd' }}
+    if: ${{ github.repository == 'git-jxj/fluentd' && !contains(github.event.head_commit.message, '[acl only]') }}
     strategy:
       fail-fast: false
       matrix:
