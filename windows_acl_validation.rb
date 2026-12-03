@@ -1,0 +1,106 @@
+require 'digest'
+require 'open3'
+require 'tmpdir'
+
+require 'fluent/test'
+require 'fluent/plugin/buf_file'
+require 'fluent/plugin/out_null'
+
+FileChunk = Fluent::Plugin::Buffer::FileChunk
+
+def checked_command(*args)
+  output, status = Open3.capture2e(*args)
+  raise "#{args.first} failed (#{status.exitstatus}): #{output}" unless status.success?
+  output
+end
+
+def verify_denied(path)
+  yield
+  raise "opening #{path} unexpectedly succeeded"
+rescue Errno::EACCES => error
+  raise unless error.message.include?(File.basename(path))
+  error.class.name
+end
+
+def create_queued_chunk(directory, prefix, data)
+  metadata = Fluent::Plugin::Buffer::Metadata.new(nil, 'lab.delivery', nil)
+  chunk = FileChunk.new(metadata, File.join(directory, "#{prefix}.*.log"), :create)
+  chunk.staged!
+  chunk.append([data])
+  chunk.commit
+  chunk.enqueued!
+  chunk.path
+ensure
+  chunk&.close
+end
+
+def snapshot(directory)
+  Dir.children(directory).sort.to_h do |name|
+    path = File.join(directory, name)
+    [name, [File.size(path), File.mtime(path), Digest::SHA256.file(path).hexdigest]]
+  end
+end
+
+def verify_restore_with_denied_read(sid, format, expected_startup)
+  Dir.mktmpdir('fluentd-acl-') do |directory|
+    Fluent::Test.setup
+
+    healthy_path = create_queued_chunk(directory, 'buffer.00', 'healthy queued data')
+    denied_path = if format == :modern
+                    create_queued_chunk(directory, 'buffer.99', 'denied queued data')
+                  else
+                    File.join(directory, "buffer.99.b#{'f' * 32}.log").tap do |path|
+                      File.binwrite(path, 'legacy v0.12 queued data')
+                    end
+                  end
+    before = snapshot(directory)
+    expected_files = [healthy_path, healthy_path + '.meta', denied_path]
+    expected_files << denied_path + '.meta' if format == :modern
+    raise "unexpected fixture: #{before.keys}" unless before.keys == expected_files.map { |p| File.basename(p) }.sort
+
+    native_path = denied_path.tr('/', '\\')
+    trustee = "*#{sid}"
+    checked_command('icacls.exe', native_path, '/deny', "#{trustee}:(RD)")
+    begin
+      raise 'File.readable? unexpectedly returned false' unless File.readable?(denied_path)
+      denied_open = verify_denied(denied_path) { File.open(denied_path, 'rb', &:close) }
+      puts "#{format}: File.readable?=true, direct binary open=#{denied_open}"
+
+      buffer = Fluent::Plugin::FileBuffer.new
+      buffer.owner = Fluent::Plugin::NullOutput.new
+      config = Fluent::Config::Element.new('buffer', '', { 'path' => directory }, [])
+      buffer.configure(config)
+      if expected_startup == 'denied'
+        result = verify_denied(denied_path) { buffer.start }
+        puts "#{format}: FileBuffer#start=#{result}"
+      else
+        buffer.start
+        paths = buffer.queue.map(&:path)
+        raise "unexpected restored queue: #{paths}" unless paths.sort == [healthy_path, denied_path].sort
+        denied_chunk = buffer.queue.find { |chunk| chunk.path == denied_path }
+        result = verify_denied(denied_path) { denied_chunk.read }
+        puts "#{format}: FileBuffer#start=success, first read=#{result}"
+      end
+    ensure
+      checked_command('icacls.exe', native_path, '/remove:d', trustee)
+      buffer&.close
+    end
+
+    after = snapshot(directory)
+    raise "buffer files changed: #{before.inspect} != #{after.inspect}" unless before == after
+    puts "#{format}: both chunks and all #{after.size} data/metadata files retained with original sizes, mtimes and SHA-256 digests"
+  end
+end
+
+raise 'This test requires real Windows ACLs' unless Gem.win_platform?
+expected_startup, expected_lib = ARGV
+raise 'Usage: windows_acl_validation.rb {denied|started} SOURCE_LIB' unless %w[denied started].include?(expected_startup) && expected_lib
+actual_source = FileChunk.instance_method(:open).source_location.first
+expected_source = File.join(expected_lib, 'fluent/plugin/buffer/file_chunk.rb')
+raise "unexpected FileChunk source #{actual_source}" unless File.identical?(actual_source, expected_source)
+puts RUBY_DESCRIPTION
+puts "FileChunk source: #{actual_source}; sha256=#{Digest::SHA256.file(actual_source).hexdigest}"
+sid = checked_command('whoami.exe', '/user', '/fo', 'csv', '/nh')[/S-\d+(?:-\d+)+/]
+raise 'whoami did not return the current user SID' unless sid
+
+%i[modern legacy].each { |format| verify_restore_with_denied_read(sid, format, expected_startup) }

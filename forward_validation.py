@@ -250,11 +250,12 @@ def receiver_config(directory, port):
 
 
 class Observations:
-    def __init__(self, directory, sender):
+    def __init__(self, directory, sender, sample_interval):
         self.sender = sender
         self.buffer_dir = directory / "queue"
         self.started = time.monotonic()
         self.last_sample = 0
+        self.sample_interval = sample_interval
         self.samples = []
         self.file = (directory / "samples.csv").open("x", newline="", encoding="utf-8")
         keys = ["phase", "seconds", "pid", RESOURCE_NAME, "rss_kib",
@@ -277,7 +278,7 @@ class Observations:
 
     def sample(self, phase, accepted, observed, force=False):
         now = time.monotonic()
-        if not force and now - self.last_sample < 2.0:
+        if not force and now - self.last_sample < self.sample_interval:
             return
         self.last_sample = now
         pid = self.sender.proc.pid
@@ -386,7 +387,7 @@ def run(args):
         raise RuntimeError("port collision")
     sender = Service(directory, source, "sender", sender_port, sender_config(directory, sender_port, receiver_port, args.ack_timeout))
     receiver = Service(directory, source, "receiver", receiver_port, receiver_config(directory, receiver_port))
-    record = Observations(directory, sender)
+    record = Observations(directory, sender, args.sample_interval)
     delivery = Delivery(receiver)
 
     def sample(phase, accepted=0, force=False):
@@ -458,7 +459,7 @@ def run(args):
         for repetition in range(1, args.bench_reps + 1):
             name = f"benchmark_{repetition}"
             start = time.monotonic()
-            publish(sender_port, name, args.bench, 0, lambda total: sample(name, total))
+            publish(sender_port, name, args.bench, args.bench_seconds, lambda total: sample(name, total))
             wait_delivery(name, args.bench)
             duration = time.monotonic() - start
             timings.append({"records": args.bench, "seconds": round(duration, 3),
@@ -530,7 +531,9 @@ def compare(baseline, candidate):
     head_rates = [item["records_per_second"] for item in head.get("benchmark", [])]
     if base_rates and head_rates:
         base_rate, head_rate = statistics.median(base_rates), statistics.median(head_rates)
+        rows.append(f"| Steady-state min records/s | {min(base_rates):.2f} | {min(head_rates):.2f} |")
         rows.append(f"| Steady-state median records/s | {base_rate:.2f} | {head_rate:.2f} |")
+        rows.append(f"| Steady-state max records/s | {max(base_rates):.2f} | {max(head_rates):.2f} |")
         rows.append(f"| PR head relative to baseline | | {(head_rate / base_rate - 1):+.2%} |")
     report = "\n".join(rows)
     print(report)
@@ -555,8 +558,10 @@ if __name__ == "__main__":
     parser.add_argument("--drain-timeout", type=float, default=200)
     parser.add_argument("--cooldown", type=float, default=12)
     parser.add_argument("--bench", type=int, default=32768)
+    parser.add_argument("--bench-seconds", type=float, default=0)
     parser.add_argument("--bench-reps", type=int, default=3)
     parser.add_argument("--bench-pause", type=float, default=1.5)
+    parser.add_argument("--sample-interval", type=float, default=2)
     args = parser.parse_args()
     if args.compare:
         compare(*args.compare)

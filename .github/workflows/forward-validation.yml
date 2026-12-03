@@ -1,26 +1,86 @@
-name: Fluentd 5684 forwarding validation
+name: Fluentd 5684 Windows validation
 
 on:
   push:
-    branches: [validate-fluentd-5684-forward-20261202]
+    branches: [validate-fluentd-5684-windows-20261203]
 
 permissions:
   contents: read
 
 env:
   BASE_SHA: 6a48ae692184174f56388107308f8de594300ff6
-  HEAD_SHA: bb0794cf84107839f130837eba0879a4178df674
+  PREVIOUS_SHA: bb0794cf84107839f130837eba0879a4178df674
+  HEAD_SHA: 2637b3db5934c5a3f04241d982dc366f4a0d22fb
   RUBYOPT: --disable-frozen_string_literal
 
 jobs:
+  acl:
+    if: ${{ github.repository == 'git-jxj/fluentd' }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out exact base
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.BASE_SHA }}
+          path: baseline
+          persist-credentials: false
+      - name: Check out previous PR head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.PREVIOUS_SHA }}
+          path: previous
+          persist-credentials: false
+      - name: Check out revised PR head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          path: candidate
+          persist-credentials: false
+      - uses: ruby/setup-ruby@7f797815d8adceb1c412e7abefdd1ab4abc47a5f # v1.335.0
+        with:
+          ruby-version: '3.4'
+      - name: Run ACL cases on exact base and both PR heads
+        shell: bash
+        run: |
+          mkdir -p evidence
+          ruby -e 'puts ENV.values_at("ImageOS", "ImageVersion")' | tee evidence/platform.txt
+          (cd baseline && bundle install --retry 3)
+          cp baseline/Gemfile.lock evidence/Gemfile.lock
+          status=0
+          run_acl() {
+            local source="$1" sha="$2" expected="$3"
+            test "$(git -C "$source" rev-parse HEAD)" = "$sha" || return
+            cmp baseline/Gemfile "$source/Gemfile" || return
+            cmp baseline/fluentd.gemspec "$source/fluentd.gemspec" || return
+            if [ "$source" != baseline ]; then
+              cp baseline/Gemfile.lock "$source/Gemfile.lock" || return
+            fi
+            echo "$source $sha"
+            (cd "$source" && BUNDLE_FROZEN=true ruby -rbundler/setup -I lib ../windows_acl_validation.rb "$expected" lib)
+          }
+          run_acl baseline "$BASE_SHA" denied | tee evidence/baseline-acl.log || status=1
+          run_acl previous "$PREVIOUS_SHA" started | tee evidence/previous-acl.log || status=1
+          run_acl candidate "$HEAD_SHA" denied | tee evidence/candidate-acl.log || status=1
+          exit "$status"
+      - name: Upload ACL evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: windows-acl
+          retention-days: 14
+          path: evidence/
   forward:
     if: ${{ github.repository == 'git-jxj/fluentd' }}
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+        trial: [1, 2, 3]
+    runs-on: windows-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,19 +114,32 @@ jobs:
           cp baseline/Gemfile.lock evidence/Gemfile.lock
           cp baseline/Gemfile.lock candidate/Gemfile.lock
           (cd candidate && BUNDLE_FROZEN=true bundle check)
-      - name: Run the baseline
+      - name: Run paced forwarding on both revisions
         shell: bash
-        timeout-minutes: 16
+        timeout-minutes: 20
         env:
           BUNDLE_FROZEN: 'true'
-        run: python forward_validation.py --source baseline --sha "$BASE_SHA" --output evidence/baseline
-      - name: Run the PR head
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        shell: bash
-        timeout-minutes: 16
-        env:
-          BUNDLE_FROZEN: 'true'
-        run: python forward_validation.py --source candidate --sha "$HEAD_SHA" --output evidence/candidate
+          TRIAL: ${{ matrix.trial }}
+        run: |
+          status=0
+          run_forward() {
+            local source="$1" sha="$2" code=0
+            python forward_validation.py --source "$source" --sha "$sha" --output "evidence/$source" \
+              --ack-timeout 120 --backlog 12288 --min-chunks 300 --ingress-seconds 48 \
+              --hold-seconds 8 --restart-hold 8 --drain-timeout 180 --sample-interval 0.25 \
+              --cooldown 8 --bench 4096 --bench-reps 3 --bench-seconds 32 || code=$?
+            if [ "$code" -ne 0 ] && [ "$code" -ne 4 ]; then
+              status=1
+            fi
+          }
+          if [ "$TRIAL" = 2 ]; then
+            run_forward candidate "$HEAD_SHA"
+            run_forward baseline "$BASE_SHA"
+          else
+            run_forward baseline "$BASE_SHA"
+            run_forward candidate "$HEAD_SHA"
+          fi
+          exit "$status"
       - name: Compare delivery, resources, and throughput
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         shell: bash
@@ -75,7 +148,7 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: forwarding-${{ matrix.os }}
+          name: windows-forward-trial-${{ matrix.trial }}
           retention-days: 14
           if-no-files-found: error
           path: |
