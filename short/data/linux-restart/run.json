@@ -1,0 +1,68 @@
+{
+  "title": "Linux \u00b7 sender killed while draining",
+  "workload": "29,184 records \u00b7 target 3 MB/s payload \u00b7 64 KiB chunks \u00b7 four flush threads \u00b7 60 s ACK timeout",
+  "metric": "fd",
+  "kind": "restart",
+  "baseline": {
+    "sha": "6a48ae692184174f56388107308f8de594300ff6",
+    "ruby": "ruby 3.3.14 (2026-11-19 revision f4c37f481b) [x86_64-linux]",
+    "sample_count": 7,
+    "windows": {
+      "outage_observed": [
+        0,
+        17.479
+      ],
+      "receiver_start_bracket": [
+        17.479,
+        19.25
+      ],
+      "sender_restart_bracket": [
+        19.25,
+        20.748
+      ],
+      "drain_observed": [
+        19.25,
+        24.136
+      ]
+    },
+    "result": {
+      "accepted": 29184,
+      "received_unique": 29184,
+      "received_total": 49620,
+      "expected_dropped_records": 0,
+      "duplicate_extra_records": 20436,
+      "payload_MBps": 2.988
+    }
+  },
+  "candidate": {
+    "sha": "2637b3db5934c5a3f04241d982dc366f4a0d22fb",
+    "ruby": "ruby 3.3.14 (2026-11-19 revision f4c37f481b) [x86_64-linux]",
+    "sample_count": 7,
+    "windows": {
+      "outage_observed": [
+        0,
+        17.47
+      ],
+      "receiver_start_bracket": [
+        17.47,
+        21.783
+      ],
+      "sender_restart_bracket": [
+        21.783,
+        23.567
+      ],
+      "drain_observed": [
+        21.783,
+        27.652
+      ]
+    },
+    "result": {
+      "accepted": 29184,
+      "received_unique": 29184,
+      "received_total": 31614,
+      "expected_dropped_records": 0,
+      "duplicate_extra_records": 2430,
+      "payload_MBps": 2.988
+    }
+  }
+}

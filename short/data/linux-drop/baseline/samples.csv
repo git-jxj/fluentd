@@ -1,0 +1,10 @@
+phase,seconds,fd,buffer_fd,rss_kib,queued_chunks,queued_bytes,staged_chunks,accepted,observed
+receiver_paused,3.103,15,2,84632,1,8096016,0,5190,0
+receiver_paused,3.309,17,4,95336,2,16192416,0,10380,0
+receiver_paused,3.605,19,6,95600,3,24288816,0,15570,0
+receiver_paused,3.816,19,6,109976,3,24288816,0,20760,0
+receiver_paused,3.923,19,6,110352,3,24288816,0,25950,0
+receiver_paused,3.986,19,6,110596,3,24288816,0,31140,0
+receiver_paused,4.062,19,6,111576,3,24288816,0,36330,0
+drain,4.066,19,6,111576,3,24288816,0,36330,0
+after_drain,5.737,11,0,111576,0,0,0,36330,15570

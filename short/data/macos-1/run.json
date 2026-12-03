@@ -1,0 +1,76 @@
+{
+  "title": "macOS \u00b7 trial 1",
+  "workload": "65,536-record backlog over 180 s \u00b7 64 KiB chunks \u00b7 four flush threads \u00b7 60 s ACK timeout",
+  "metric": "file_descriptors",
+  "kind": "forward",
+  "baseline": {
+    "sha": "6a48ae692184174f56388107308f8de594300ff6",
+    "ruby": "ruby 3.4.12 (2026-10-23 revision 366f5fdc00) +PRISM [arm64-darwin23]",
+    "sample_count": 188,
+    "windows": {
+      "outage_start_bracket": [
+        2.118,
+        4.295
+      ],
+      "outage_observed": [
+        4.295,
+        364.524
+      ],
+      "sender_restart_bracket": [
+        302.644,
+        305.679
+      ],
+      "receiver_start_bracket": [
+        364.524,
+        366.598
+      ],
+      "drain_observed": [
+        366.598,
+        373.291
+      ]
+    },
+    "result": {
+      "reported_drain_seconds": 7.568,
+      "backlog_delivered_unique": 65536,
+      "received_unique": 164864,
+      "backlog_published": 65536,
+      "drain_finished": true,
+      "duplicate_extra_records": 0
+    }
+  },
+  "candidate": {
+    "sha": "2637b3db5934c5a3f04241d982dc366f4a0d22fb",
+    "ruby": "ruby 3.4.12 (2026-10-23 revision 366f5fdc00) +PRISM [arm64-darwin23]",
+    "sample_count": 186,
+    "windows": {
+      "outage_start_bracket": [
+        3.026,
+        5.055
+      ],
+      "outage_observed": [
+        5.055,
+        366.448
+      ],
+      "sender_restart_bracket": [
+        303.758,
+        307.178
+      ],
+      "receiver_start_bracket": [
+        366.448,
+        368.513
+      ],
+      "drain_observed": [
+        368.513,
+        369.881
+      ]
+    },
+    "result": {
+      "reported_drain_seconds": 2.672,
+      "backlog_delivered_unique": 65536,
+      "received_unique": 164864,
+      "backlog_published": 65536,
+      "drain_finished": true,
+      "duplicate_extra_records": 0
+    }
+  }
+}

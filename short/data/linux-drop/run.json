@@ -1,0 +1,58 @@
+{
+  "title": "Linux \u00b7 drop oldest queued chunk",
+  "workload": "36,330 input records \u00b7 receiver paused \u00b7 8 MiB chunks \u00b7 one flush thread \u00b7 22 MiB buffer",
+  "metric": "fd",
+  "kind": "drop",
+  "baseline": {
+    "sha": "6a48ae692184174f56388107308f8de594300ff6",
+    "ruby": "ruby 3.3.14 (2026-11-19 revision f4c37f481b) [x86_64-linux]",
+    "sample_count": 9,
+    "windows": {
+      "outage_observed": [
+        3.103,
+        4.062
+      ],
+      "receiver_start_bracket": [
+        4.062,
+        4.066
+      ],
+      "drain_observed": [
+        4.066,
+        5.737
+      ]
+    },
+    "result": {
+      "accepted": 36330,
+      "received_unique": 15570,
+      "received_total": 15570,
+      "expected_dropped_records": 20760,
+      "duplicate_extra_records": 0
+    }
+  },
+  "candidate": {
+    "sha": "2637b3db5934c5a3f04241d982dc366f4a0d22fb",
+    "ruby": "ruby 3.3.14 (2026-11-19 revision f4c37f481b) [x86_64-linux]",
+    "sample_count": 9,
+    "windows": {
+      "outage_observed": [
+        3.09,
+        4.116
+      ],
+      "receiver_start_bracket": [
+        4.116,
+        4.14
+      ],
+      "drain_observed": [
+        4.14,
+        5.629
+      ]
+    },
+    "result": {
+      "accepted": 36330,
+      "received_unique": 15570,
+      "received_total": 15570,
+      "expected_dropped_records": 20760,
+      "duplicate_extra_records": 0
+    }
+  }
+}

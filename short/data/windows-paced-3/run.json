@@ -1,0 +1,76 @@
+{
+  "title": "Windows paced \u00b7 trial 3",
+  "workload": "6,144-record backlog over 40 s \u00b7 64 KiB chunks \u00b7 two flush threads \u00b7 0.8 s burst interval \u00b7 120 s ACK timeout",
+  "metric": "windows_handles",
+  "kind": "forward",
+  "baseline": {
+    "sha": "6a48ae692184174f56388107308f8de594300ff6",
+    "ruby": "ruby 3.4.12 (2026-10-23 revision 366f5fdc00) +PRISM [x64-mingw-ucrt]",
+    "sample_count": 433,
+    "windows": {
+      "outage_start_bracket": [
+        5.078,
+        5.797
+      ],
+      "outage_observed": [
+        5.797,
+        66.422
+      ],
+      "sender_restart_bracket": [
+        53.781,
+        58.89
+      ],
+      "receiver_start_bracket": [
+        66.422,
+        68.75
+      ],
+      "drain_observed": [
+        68.75,
+        146.359
+      ]
+    },
+    "result": {
+      "reported_drain_seconds": 79.156,
+      "backlog_delivered_unique": 6144,
+      "received_unique": 13312,
+      "backlog_published": 6144,
+      "drain_finished": true,
+      "duplicate_extra_records": 0
+    }
+  },
+  "candidate": {
+    "sha": "2637b3db5934c5a3f04241d982dc366f4a0d22fb",
+    "ruby": "ruby 3.4.12 (2026-10-23 revision 366f5fdc00) +PRISM [x64-mingw-ucrt]",
+    "sample_count": 422,
+    "windows": {
+      "outage_start_bracket": [
+        4.953,
+        5.734
+      ],
+      "outage_observed": [
+        5.734,
+        66.219
+      ],
+      "sender_restart_bracket": [
+        53.734,
+        58.672
+      ],
+      "receiver_start_bracket": [
+        66.219,
+        68.547
+      ],
+      "drain_observed": [
+        68.547,
+        143.094
+      ]
+    },
+    "result": {
+      "reported_drain_seconds": 76.094,
+      "backlog_delivered_unique": 6144,
+      "received_unique": 13312,
+      "backlog_published": 6144,
+      "drain_finished": true,
+      "duplicate_extra_records": 0
+    }
+  }
+}
