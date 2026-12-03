@@ -182,7 +182,7 @@ class Service:
             raise RuntimeError(f"{self.config.name} stopped with exit={code}")
 
 
-def sender_config(directory, port, downstream, ack_timeout):
+def sender_config(directory, port, downstream, ack_timeout, flush_threads, flush_burst_interval):
     return f"""<system>
   root_dir "{directory.as_posix()}/sender-root"
   log_level warn
@@ -216,9 +216,9 @@ def sender_config(directory, port, downstream, ack_timeout):
     total_limit_size 512m
     flush_mode interval
     flush_interval 1s
-    flush_thread_count 4
+    flush_thread_count {flush_threads}
     flush_thread_interval 0.05
-    flush_thread_burst_interval 0.005
+    flush_thread_burst_interval {flush_burst_interval}
     flush_at_shutdown false
     retry_forever true
     retry_type periodic
@@ -385,7 +385,11 @@ def run(args):
     receiver_port = unused_port()
     if sender_port == receiver_port:
         raise RuntimeError("port collision")
-    sender = Service(directory, source, "sender", sender_port, sender_config(directory, sender_port, receiver_port, args.ack_timeout))
+    config = sender_config(
+        directory, sender_port, receiver_port, args.ack_timeout,
+        args.flush_threads, args.flush_burst_interval,
+    )
+    sender = Service(directory, source, "sender", sender_port, config)
     receiver = Service(directory, source, "receiver", receiver_port, receiver_config(directory, receiver_port))
     record = Observations(directory, sender, args.sample_interval)
     delivery = Delivery(receiver)
@@ -549,6 +553,8 @@ if __name__ == "__main__":
     parser.add_argument("--output")
     parser.add_argument("--compare", nargs=2, metavar=("BASELINE", "HEAD"))
     parser.add_argument("--ack-timeout", type=int, default=60)
+    parser.add_argument("--flush-threads", type=int, default=4)
+    parser.add_argument("--flush-burst-interval", type=float, default=0.005)
     parser.add_argument("--warmup", type=int, default=1024)
     parser.add_argument("--backlog", type=int, default=65536)
     parser.add_argument("--min-chunks", type=int, default=1400)

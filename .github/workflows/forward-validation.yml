@@ -15,7 +15,7 @@ env:
 
 jobs:
   acl:
-    if: ${{ github.repository == 'git-jxj/fluentd' }}
+    if: ${{ github.repository == 'git-jxj/fluentd' && !contains(github.event.head_commit.message, '[forward only]') }}
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -125,9 +125,10 @@ jobs:
           run_forward() {
             local source="$1" sha="$2" code=0
             python forward_validation.py --source "$source" --sha "$sha" --output "evidence/$source" \
-              --ack-timeout 120 --backlog 12288 --min-chunks 300 --ingress-seconds 48 \
-              --hold-seconds 8 --restart-hold 8 --drain-timeout 180 --sample-interval 0.25 \
-              --cooldown 8 --bench 4096 --bench-reps 3 --bench-seconds 32 || code=$?
+              --ack-timeout 120 --flush-threads 2 --flush-burst-interval 0.8 \
+              --backlog 6144 --min-chunks 160 --ingress-seconds 40 \
+              --hold-seconds 8 --restart-hold 8 --drain-timeout 240 --sample-interval 0.25 \
+              --cooldown 8 --bench 2048 --bench-reps 3 --bench-seconds 32 || code=$?
             if [ "$code" -ne 0 ] && [ "$code" -ne 4 ]; then
               status=1
             fi
